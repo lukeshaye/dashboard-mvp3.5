@@ -1,0 +1,47 @@
+/**
+ * @file Contém funções puras para formatação de dados.
+ * Módulos como este são ótimos para isolar a lógica de apresentação
+ * e garantir que a formatação seja consistente em toda a aplicação.
+ * @version 2.0 - A função formatCurrency foi atualizada para tratar valores como centavos.
+ */
+
+/**
+ * Formata um valor numérico inteiro (em centavos) como uma string de moeda no formato BRL (Real Brasileiro).
+ * Esta abordagem evita erros de precisão de ponto flutuante em cálculos financeiros.
+ * @param {number} valueInCents - O valor em centavos a ser formatado. O padrão é 0.
+ * @returns {string} - A string formatada, por exemplo, "R$ 1.234,56".
+ */
+export const formatCurrency = (valueInCents = 0) => {
+    // Converte o valor de centavos para reais dividindo por 100.
+    const value = (valueInCents || 0) / 100;
+    return new Intl.NumberFormat('pt-BR', {
+        style: 'currency',
+        currency: 'BRL'
+    }).format(value);
+};
+
+/**
+ * Converte uma data no formato 'AAAA-MM-DD' para 'DD/MM/AAAA'.
+ * @param {string} dateString - A data no formato ISO (AAAA-MM-DD).
+ * @returns {string} A data formatada como DD/MM/AAAA, ou uma string vazia se a entrada for inválida.
+ */
+export const formatDateToBrazilian = (dateString) => {
+    if (!dateString || !/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+        return ''; // Retorna vazio se a data for inválida ou nula
+    }
+    const [year, month, day] = dateString.split('-');
+    return `${day}/${month}/${year}`;
+};
+
+/**
+ * Converte uma data no formato 'DD/MM/AAAA' para 'AAAA-MM-DD'.
+ * @param {string} dateString - A data no formato brasileiro (DD/MM/AAAA).
+ * @returns {string} A data formatada como AAAA-MM-DD, ou uma string vazia se a entrada for inválida.
+ */
+export const formatDateToISO = (dateString) => {
+    if (!dateString || !/^\d{2}\/\d{2}\/\d{4}$/.test(dateString)) {
+        return ''; // Retorna vazio se a data for inválida ou nula
+    }
+    const [day, month, year] = dateString.split('/');
+    return `${year}-${month}-${day}`;
+};

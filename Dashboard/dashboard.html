@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Gestão Unificado</title>
+    <!-- Dependências Externas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- [INÍCIO DA ALTERAÇÃO] Bibliotecas para exportação de PDF adicionadas -->
+    <script src="https://unpkg.com/jspdf@latest/dist/jspdf.umd.min.js"></script>
+    <script src="https://unpkg.com/jspdf-autotable@latest/dist/jspdf.plugin.autotable.js"></script>
+    <!-- [FIM DA ALTERAÇÃO] -->
+    <!-- Estilos da Aplicação -->
+    <link rel="stylesheet" href="style.css">
+    <style>
+        /* Estilos para o Skeleton Loader */
+        .skeleton {
+            background-color: var(--color-bg-interactive);
+            border-radius: 0.375rem;
+            position: relative;
+            overflow: hidden;
+        }
+        .skeleton::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -150%;
+            height: 100%;
+            width: 150%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+            animation: shimmer 1.5s infinite;
+        }
+        @keyframes shimmer {
+            0% { left: -150%; }
+            100% { left: 150%; }
+        }
+    </style>
+</head>
+<body class="bg-main text-base">
+
+    <!-- Container de Notificações (Toast) -->
+    <div id="notification-container"></div>
+
+    <!-- Menu de Navegação Mobile -->
+    <div id="mobile-nav-container" class="fixed inset-0 z-40 sm:hidden flex justify-end" style="visibility: hidden;">
+        <div id="mobile-nav-backdrop" class="absolute inset-0 bg-black bg-opacity-60 transition-opacity opacity-0"></div>
+        <div id="mobile-nav-panel" class="relative flex flex-col w-64 max-w-[80%] h-full bg-card shadow-2xl transition-transform duration-300 ease-in-out transform translate-x-full">
+            <div class="flex items-center justify-between p-4 border-b border-main">
+                <h2 class="text-lg font-semibold text-primary">Menu</h2>
+                <button id="mobile-nav-close-button" class="p-1 rounded-full text-muted hover:bg-interactive hover:text-white" aria-label="Fechar menu">
+                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <nav class="flex-grow p-2 space-y-1">
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="overview">Visão Geral</button>
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="schedules">Agendamentos</button>
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="finance">Financeiro</button>
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="products">Produtos</button>
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="employees">Funcionários</button>
+                <button class="mobile-tab-button w-full flex items-center gap-3 text-left px-3 py-2 rounded-md text-base font-medium" data-tab="settings">Configurações</button>
+            </nav>
+        </div>
+    </div>
+
+    <!-- Ecrã de Login -->
+    <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-main">
+        <div class="bg-card p-8 rounded-lg shadow-2xl w-full max-w-sm scale-in">
+            <h2 class="text-2xl font-bold text-center text-primary mb-6">Acesso Restrito</h2>
+            <form id="login-form">
+                <div class="mb-4">
+                    <label for="username" class="block mb-2 text-sm font-medium">Email</label>
+                    <input type="email" id="username" class="bg-interactive border border-main rounded-md p-2 w-full text-white" required autocomplete="email">
+                </div>
+                <div class="mb-6">
+                    <label for="password" class="block mb-2 text-sm font-medium">Senha</label>
+                    <input type="password" id="password" class="bg-interactive border border-main rounded-md p-2 w-full text-white" required autocomplete="current-password">
+                </div>
+                <button type="submit" id="login-button" class="w-full bg-primary bg-primary-hover text-primary-contrast font-bold py-2 px-4 rounded-lg transition-all transform hover:scale-105">Entrar</button>
+                <p id="login-error" class="text-red-500 text-sm mt-4 text-center h-4"></p>
+            </form>
+        </div>
+    </div>
+
+    <!-- Conteúdo Principal do Dashboard -->
+    <div id="main-content" class="hidden p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+        <header class="flex justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-primary">Painel de Gestão</h1>
+                <p id="last-updated" class="text-xs text-muted mt-1 h-4"></p>
+            </div>
+            <img src="https://i.imgur.com/sCEwUoA.png" alt="Logótipo da Empresa" class="hidden sm:block h-12 w-auto rounded-lg">
+            <button id="mobile-menu-button" class="sm:hidden p-2 rounded-md text-muted hover:text-white hover:bg-interactive" aria-label="Abrir menu">
+                <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+        </header>
+
+        <!-- Navegação por Abas (Desktop) -->
+        <div class="mb-8">
+            <div class="hidden sm:block">
+                <div class="border-b border-main">
+                    <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="overview">Visão Geral</button>
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="schedules">Agendamentos</button>
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="finance">Financeiro</button>
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="products">Produtos</button>
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="employees">Funcionários</button>
+                        <button class="tab-button py-4 px-1 border-b-2 font-medium text-sm transition-all" data-tab="settings">Configurações</button>
+                    </nav>
+                </div>
+            </div>
+        </div>
+
+        <!-- Conteúdo das Abas -->
+        <div id="tab-content-wrapper" class="relative">
+            <!-- Os containers das abas serão preenchidos pelo JavaScript -->
+            <div id="overview-tab" class="tab-content"></div>
+            <div id="schedules-tab" class="tab-content"></div>
+            <div id="finance-tab" class="tab-content"></div>
+            <div id="products-tab" class="tab-content"></div>
+            <div id="employees-tab" class="tab-content"></div>
+            <div id="settings-tab" class="tab-content"></div>
+        </div>
+    </div>
+
+    <!-- Modais -->
+    <div id="edit-appointment-modal" class="popup-backdrop" style="display: none;">
+        <div class="popup-content bg-card rounded-lg shadow-xl w-full max-w-2xl p-6">
+            <h3 class="text-xl font-semibold mb-4 text-primary">Editar Agendamento</h3>
+            <form id="edit-appointment-form" novalidate>
+                <input type="hidden" id="edit-appointment-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><label for="edit-appointment-nome" class="text-sm">Nome Cliente</label><input type="text" id="edit-appointment-nome" class="bg-interactive border border-main rounded-md p-2 w-full text-white mt-1"></div>
+                    <div><label for="edit-appointment-telefone" class="text-sm">Telefone</label><input type="text" id="edit-appointment-telefone" class="bg-interactive border border-main rounded-md p-2 w-full text-white mt-1"></div>
+                    <div><label class="text-sm">Data</label><div id="edit-appointment-data-wrapper" class="mt-1"></div></div>
+                    <div><label class="text-sm">Hora</label><div id="edit-appointment-hora-wrapper" class="mt-1"></div></div>
+                    <div><label for="edit-appointment-servico" class="text-sm">Serviço</label><input type="text" id="edit-appointment-servico" class="bg-interactive border border-main rounded-md p-2 w-full text-white mt-1"></div>
+                    <div><label for="edit-appointment-preco" class="text-sm">Preço (R$)</label><input type="number" step="0.01" id="edit-appointment-preco" class="bg-interactive border border-main rounded-md p-2 w-full text-white mt-1"></div>
+                    <div class="md:col-span-2"><label class="text-sm">Profissional</label><div id="edit-appointment-professional-wrapper" class="mt-1"></div></div>
+                </div>
+                <p class="modal-error-message text-red-500 text-sm mt-4 text-center h-4"></p>
+                <div class="flex flex-col sm:flex-row justify-end gap-4 mt-6">
+                    <button type="button" id="cancel-edit-appointment" class="bg-interactive hover:bg-interactive-hover text-white font-bold py-2 px-4 rounded-lg transition-all">Cancelar</button>
+                    <button type="submit" id="save-edit-appointment" class="bg-success hover:opacity-90 text-white font-bold py-2 px-4 rounded-lg transition-all">Salvar Alterações</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="delete-confirm-modal" class="popup-backdrop" style="display: none;">
+        <div class="popup-content bg-card rounded-lg shadow-xl w-full max-w-md p-6 text-center">
+            <h3 class="text-xl font-semibold mb-4">Confirmar Exclusão</h3>
+            <p class="text-muted mb-6">Tem certeza que deseja excluir? Esta ação não pode ser desfeita.</p>
+            <input type="hidden" id="delete-item-id">
+            <input type="hidden" id="delete-table-name">
+            <div class="flex flex-col sm:flex-row justify-center gap-4">
+                <button type="button" id="cancel-delete" class="bg-interactive hover:bg-interactive-hover text-white font-bold py-2 px-6 rounded-lg transition-all">Cancelar</button>
+                <button type="button" id="confirm-delete" class="bg-danger hover:opacity-90 text-white font-bold py-2 px-6 rounded-lg transition-all">Excluir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- O container para pop-ups de inputs customizados foi removido daqui e será gerido pelo JS -->
+    <div id="popup-container"></div>
+
+    <!-- Scripts da Aplicação -->
+    <script type="module" src="js/main.js" defer></script>
+
+</body>
+</html>
